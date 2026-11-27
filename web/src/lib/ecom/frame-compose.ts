@@ -169,7 +169,19 @@ export async function compositeProduct(cutout: ProductCutout, box: EcomSubjectBo
         context.drawImage(image, (frame.width - width) / 2, (frame.height - height) / 2, width, height);
     }
 
-    drawProduct(context, cutout.image, cutout.crop, box, frame);
+    const { image, crop } = cutout;
+    const { left, top, cropWidth, targetWidth } = productPlacement(image, crop, box, frame);
+    const sourceLeft = Math.round(crop.left * image.naturalWidth);
+    const sourceTop = Math.round(crop.top * image.naturalHeight);
+    const scale = targetWidth / Math.round(cropWidth);
+    if (Math.abs(scale - 1) < Number.EPSILON * 8) {
+        // 等尺寸时用整数坐标直接叠整张原图，透明边缘自然消失，避免裁剪插值。
+        context.drawImage(image, Math.round(left) - sourceLeft, Math.round(top) - sourceTop);
+    } else {
+        context.imageSmoothingEnabled = true;
+        context.imageSmoothingQuality = "high";
+        context.drawImage(image, left - sourceLeft * scale, top - sourceTop * scale, image.naturalWidth * scale, image.naturalHeight * scale);
+    }
     return canvas.toDataURL("image/png");
 }
 
